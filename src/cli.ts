@@ -19,6 +19,7 @@ import {
   Flag,
   GlobalFlag,
 } from "effect/cli";
+import type { HelpDoc } from "effect/cli";
 
 import { CrwClient, NoRedirectHttpClientLayer } from "./client.js";
 import type { Reply } from "./client.js";
@@ -27,6 +28,7 @@ import { pdfForm, readJsonDocument, validateOutput, writeReply } from "./io.js";
 import type { OutputOptions } from "./io.js";
 import {
   readSubmission,
+  rejectedUrls,
   successful,
   unsettledJobMessage,
   waitForJob,
@@ -165,6 +167,15 @@ const unsentKeyHints = {
     "crw-remote: The saved [client].api_key was not sent because its [client].api_url does not match this API URL; select that server's client file or set a matching URL and key",
 } as const;
 
+const reportRejectedUrls = (reply: Reply) => {
+  const urls = rejectedUrls(reply);
+  return urls.length === 0
+    ? Effect.void
+    : Console.error(
+        `crw-remote: The server rejected ${urls.length} URL(s) before the job started (invalidUrls): ${clean(urls.join(" "))}`
+      );
+};
+
 const settleReply = (initial: Reply, plan: OperationPlan): WaitResult => {
   if (plan.statusCommand !== undefined) {
     return readSubmission(initial);
@@ -206,8 +217,11 @@ const execute = Effect.fnUntraced(function* (plan: OperationPlan, raw = false) {
             plan.wait,
             (path) => client.request({ method: "GET", path }),
             (id) =>
-              Console.error(
-                `crw-remote: Submitted job ${id}; waiting for it to finish`
+              Effect.andThen(
+                Console.error(
+                  `crw-remote: Submitted job ${id}; waiting for it to finish`
+                ),
+                reportRejectedUrls(initial)
               )
           );
     const { reply, id } = result;
@@ -269,12 +283,30 @@ const cliConfig = CliConfig.layer({
   builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions],
 });
 
+const markRequired = (flag: HelpDoc.FlagDoc): HelpDoc.FlagDoc =>
+  flag.required
+    ? {
+        ...flag,
+        description: Option.some(
+          Option.match(flag.description, {
+            onNone: () => "(required)",
+            onSome: (text) => `${text} (required)`,
+          })
+        ),
+      }
+    : flag;
+
+const markRequiredFlags = (doc: HelpDoc.HelpDoc): HelpDoc.HelpDoc => ({
+  ...doc,
+  flags: doc.flags.map(markRequired),
+});
+
 const presenter = CliOutput.layerPresenter({
   present: Effect.fnUntraced(function* (event) {
     const formatter = yield* CliOutput.Formatter;
     switch (event._tag) {
       case "Help": {
-        const text = formatter.formatHelpDoc(event.helpDoc);
+        const text = formatter.formatHelpDoc(markRequiredFlags(event.helpDoc));
         return yield* event.reason === "Requested"
           ? Console.log(text)
           : Console.error(text);

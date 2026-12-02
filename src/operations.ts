@@ -233,7 +233,7 @@ const urls = Argument.String("urls").pipe(
 const format = textFlag(
   "format",
   "Server result format (repeat for multiple formats)"
-).pipe(Flag.atLeast(0));
+).pipe(Flag.atLeast(1), Flag.optional);
 const depth = intFlag("depth", "Maximum discovery depth", true);
 const waitFlags = {
   wait: Flag.Boolean("wait").pipe(
@@ -253,9 +253,6 @@ const jobIdArgument = (param: PathParam) =>
   );
 const paperIdArgument = (param: PathParam) =>
   textArgument("id", param.description).pipe(Argument.withSchema(param.schema));
-
-const formatField = (values: readonly string[]) =>
-  values.length > 0 ? values : undefined;
 
 const leaf = (capability: Capability) => Arr.lastNonEmpty(capability.command);
 
@@ -506,7 +503,7 @@ export const operationCommands = <E, R>(execute: Execute<E, R>) => {
         execute,
         postPlan(scrape, body, {
           url: Option.getOrUndefined(target),
-          formats: formatField(formats),
+          formats: Option.getOrUndefined(formats),
           renderer: Option.getOrUndefined(renderer),
         })
       )
@@ -581,7 +578,7 @@ export const operationCommands = <E, R>(execute: Execute<E, R>) => {
         postPlan(crawl, body, {
           url: Option.getOrUndefined(target),
           maxDepth: Option.getOrUndefined(maxDepth),
-          formats: formatField(formats),
+          formats: Option.getOrUndefined(formats),
           maxPages: Option.getOrUndefined(limit),
         }),
         wait,
@@ -606,7 +603,7 @@ export const operationCommands = <E, R>(execute: Execute<E, R>) => {
         execute,
         postPlan(batch, body, {
           urls: targets.length > 0 ? targets : undefined,
-          formats: formatField(formats),
+          formats: Option.getOrUndefined(formats),
         }),
         wait,
         waitTimeoutMs,

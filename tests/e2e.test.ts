@@ -628,8 +628,78 @@ describe("crw-remote CLI", () => {
 
     expect(result.code).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toContain("not a string");
+    expect(result.stderr).toContain(
+      "The selected response field is missing: data.markdown"
+    );
     await expect(exists(path.join(api.dir, "page.md"))).resolves.toBeFalsy();
+  });
+
+  it("reports a present field that is not a string without an artifact", async ({
+    api,
+  }) => {
+    api.respond(
+      "POST /v1/scrape",
+      json({ data: { markdown: 7 }, success: true })
+    );
+
+    const result = await api.cli([
+      "scrape",
+      pageUrl,
+      "--text",
+      "data.markdown",
+      "--output",
+      "page.md",
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      "The selected response field is not a string"
+    );
+    expect(result.stderr).not.toContain("missing");
+    await expect(exists(path.join(api.dir, "page.md"))).resolves.toBeFalsy();
+  });
+
+  it("names a missing --text field on stderr without writing stdout", async ({
+    api,
+  }) => {
+    api.respond("GET /health", json({ status: "ok" }));
+
+    const result = await api.cli(["health", "--text", "nosuch"]);
+
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      "The selected response field is missing: nosuch"
+    );
+  });
+
+  it("marks required flags in help and leaves optional flags unmarked", async ({
+    api,
+  }) => {
+    const result = await api.cli(["research", "similar", "--help"]);
+    const line = (flag: string) =>
+      result.stdout
+        .split("\n")
+        .find((text) => text.trimStart().startsWith(flag));
+
+    expect(result.code).toBe(0);
+    expect(line("--intent ")).toMatch(/\(required\)$/u);
+    expect([line("--k "), line("--mode ")]).toStrictEqual([
+      expect.stringMatching(/^\s*--k integer\s+Maximum results to return$/u),
+      expect.stringMatching(/^\s*--mode choice\s+\(choices: [a-z, ]+\)$/u),
+    ]);
+    expect(api.requests).toStrictEqual([]);
+  });
+
+  it("does not mark a repeatable optional flag as required", async ({
+    api,
+  }) => {
+    const result = await api.cli(["scrape", "--help"]);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("--format string");
+    expect(result.stdout).not.toContain("(required)");
   });
 
   it("rejects an existing --output path before sending a request", async ({
@@ -776,6 +846,30 @@ describe("crw-remote CLI", () => {
       expect(api.routes()).toStrictEqual([`POST ${v1}`, probe, probe, final]);
     }
   );
+
+  it("batch --wait reports URLs the server rejected at submission", async ({
+    api,
+  }) => {
+    const v2 = "/v2/batch/scrape";
+    const probe = `GET ${v2}/${jobId}?limit=1`;
+    const final = `GET ${v2}/${jobId}`;
+    const done = v2Page(api, v2, "completed", [document(pageUrl, "Done")], 1);
+    api.respond(
+      "POST /v1/batch/scrape",
+      json({ id: jobId, invalidUrls: [otherUrl], success: true })
+    );
+    api.respond(probe, json(done));
+    api.respond(final, json(done));
+
+    const result = await api.cli(["batch", pageUrl, otherUrl, "--wait"]);
+    const lines = result.stderr.trimEnd().split("\n");
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(lines).toStrictEqual([
+      `crw-remote: Submitted job ${jobId}; waiting for it to finish`,
+      `crw-remote: The server rejected 1 URL(s) before the job started (invalidUrls): ${otherUrl}`,
+    ]);
+  });
 
   it("extract --wait polls the native v1 status until it is terminal", async ({
     api,

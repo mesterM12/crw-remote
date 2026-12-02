@@ -46,13 +46,13 @@ A fastCRW server already does the heavy work: headless renderers, a search backe
 
 ```sh
 # 1. Download the release tarball and its checksum, then verify it
-release='https://github.com/mesterM12/crw-remote/releases/download/v0.1.0'
-curl --fail --location --remote-name "$release/crw-remote-0.1.0.tgz" &&
-  curl --fail --location --remote-name "$release/crw-remote-0.1.0.tgz.sha256" &&
-  shasum -a 256 --check crw-remote-0.1.0.tgz.sha256
+release='https://github.com/mesterM12/crw-remote/releases/download/v0.1.1'
+curl --fail --location --remote-name "$release/crw-remote-0.1.1.tgz" &&
+  curl --fail --location --remote-name "$release/crw-remote-0.1.1.tgz.sha256" &&
+  shasum -a 256 --check crw-remote-0.1.1.tgz.sha256
 
 # 2. Install it globally
-pnpm add -g ./crw-remote-0.1.0.tgz
+pnpm add -g ./crw-remote-0.1.1.tgz
 
 # 3. Point it at your server
 export CRW_API_URL='https://crw.example.com'
@@ -118,7 +118,7 @@ Global flags, accepted by every command:
 | `--text FIELD` | Print a string field from the response, for example `data.markdown` |
 | `--decode FIELD` | Decode a base64 response field; requires `--output` |
 | `--timeout SECONDS` | Seconds allowed for each HTTP request, 1-1800 (default: 330); doesn't limit `--wait` |
-| `--completions SHELL` | Print a shell completion script for `bash`, `zsh`, `fish`, `powershell`, `sh`, or `pwsh` |
+| `--completions SHELL` | Print a completion script for `bash`, `zsh`, `fish`, or `powershell`. `pwsh` aliases `powershell`; `sh` aliases `bash` and does not generate POSIX `sh` syntax. |
 | `--help`, `-h` / `--version`, `-v` | Show help or version information |
 
 ## How it works
@@ -151,18 +151,18 @@ Requires Node.js `^22.22.2 || >=24.15.0` and pnpm. Each release on GitHub ships 
 ### Download and verify
 
 ```sh
-release='https://github.com/mesterM12/crw-remote/releases/download/v0.1.0'
-curl --fail --location --remote-name "$release/crw-remote-0.1.0.tgz" &&
-  curl --fail --location --remote-name "$release/crw-remote-0.1.0.tgz.sha256" &&
-  shasum -a 256 --check crw-remote-0.1.0.tgz.sha256
+release='https://github.com/mesterM12/crw-remote/releases/download/v0.1.1'
+curl --fail --location --remote-name "$release/crw-remote-0.1.1.tgz" &&
+  curl --fail --location --remote-name "$release/crw-remote-0.1.1.tgz.sha256" &&
+  shasum -a 256 --check crw-remote-0.1.1.tgz.sha256
 ```
 
-The checksum is produced after a clean `pnpm pack` with `shasum -a 256 crw-remote-0.1.0.tgz > crw-remote-0.1.0.tgz.sha256`. It verifies that the download is intact; because it is published beside the tarball, it isn't independent proof of who published it. Only install the tarball after the checksum matches.
+The checksum is produced after a clean `pnpm pack` with `shasum -a 256 crw-remote-0.1.1.tgz > crw-remote-0.1.1.tgz.sha256`. It verifies that the download is intact; because it is published beside the tarball, it isn't independent proof of who published it. Only install the tarball after the checksum matches.
 
 ### Install globally
 
 ```sh
-pnpm add -g ./crw-remote-0.1.0.tgz
+pnpm add -g ./crw-remote-0.1.1.tgz
 crw-remote --help
 ```
 
@@ -171,7 +171,7 @@ This needs pnpm's global bin directory on your `PATH`; run `pnpm setup` if pnpm 
 ### Install in a project
 
 ```sh
-pnpm add ./crw-remote-0.1.0.tgz
+pnpm add ./crw-remote-0.1.1.tgz
 pnpm exec crw-remote --help
 ```
 
@@ -192,7 +192,7 @@ node dist/cli.js --help
 To try the packaged CLI from a checkout, run `pnpm pack` in a clean checkout (`prepack` rebuilds `dist/` but doesn't remove stale files). Then run the following in a separate pnpm project, substituting the absolute path to your tarball:
 
 ```sh
-pnpm add /absolute/path/to/crw-remote-0.1.0.tgz
+pnpm add /absolute/path/to/crw-remote-0.1.1.tgz
 pnpm exec crw-remote --help
 ```
 
@@ -338,7 +338,7 @@ stateDiagram-v2
 | `failed`, `cancelled`, `application-failed`, `http-error`, `invalid-submit` (red) | `1` | The server's reply, as an error body |
 | `timeout`, `unsettled` (yellow) | `1` | No output; the diagnostic names the job ID and says the job was not cancelled |
 
-1. After the server accepts the job, stderr gets `crw-remote: Submitted job <id>; waiting for it to finish`. This line is written before polling starts, so you have the ID even if the wait fails.
+1. After the server accepts the job, stderr gets `crw-remote: Submitted job <id>; waiting for it to finish`. This line is written before polling starts, so you have the ID even if the wait fails. `--wait` doesn't print the submission response, so when a `batch` submission lists `invalidUrls` (URLs the server rejected before the job started), the next stderr line names them: `crw-remote: The server rejected <n> URL(s) before the job started (invalidUrls): <urls>`. The job runs without them and the exit status is unaffected.
 2. Once a second, `crawl` and `batch` fetch a one-item v2 page, `GET /v2/crawl/<id>?limit=1` or `GET /v2/batch/scrape/<id>?limit=1`, and read its `status`. Each poll may download one result document. `extract` polls the native v1 `GET /v1/extract/<id>`.
 3. On `completed`, `crawl` and `batch` fetch the first v2 page once, without `limit`, and output its bytes unchanged. `extract` outputs its final v1 status response, with extracted data under `results[].data`. `--text` and `--decode` apply to that response; because they don't index arrays, save an extract response with `--output` and read `results` from it.
 4. On `failed` or `cancelled`, or on any reply with `"success": false`, polling stops at once. The CLI exits `1` and outputs that reply as the error body. No results page is fetched. Error handling follows the earlier rules: with plain `--output`, the response goes to the file; with `--text` or `--decode`, it goes to stdout and no artifact is created.
@@ -429,10 +429,10 @@ Build the release assets from a clean checkout so no stale `dist/` files are pac
 
 ```sh
 pnpm pack
-shasum -a 256 crw-remote-0.1.0.tgz > crw-remote-0.1.0.tgz.sha256
+shasum -a 256 crw-remote-0.1.1.tgz > crw-remote-0.1.1.tgz.sha256
 ```
 
-Attach both files to the GitHub release for the matching tag, for example `v0.1.0`.
+Attach both files to the GitHub release for the matching tag, for example `v0.1.1`.
 
 ## License
 

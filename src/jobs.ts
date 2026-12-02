@@ -73,6 +73,9 @@ const decodeSubmitted = Schema.decodeUnknownOption(
 const decodeStatus = Schema.decodeUnknownOption(
   Schema.Struct({ status: Schema.String })
 );
+const decodeInvalidUrls = Schema.decodeUnknownOption(
+  Schema.Struct({ invalidUrls: Schema.Array(Schema.String) })
+);
 const isExplicitFailure = Schema.is(
   Schema.Struct({ success: Schema.Literal(false) })
 );
@@ -314,6 +317,12 @@ const submit = (reply: Reply) => {
     ? { snapshot, id: event.id }
     : { snapshot, id: undefined };
 };
+
+export const rejectedUrls = (reply: Reply): readonly string[] =>
+  Option.match(decodeInvalidUrls(reply.body), {
+    onNone: () => [],
+    onSome: ({ invalidUrls }) => invalidUrls,
+  });
 
 export const readSubmission = (reply: Reply): WaitResult => {
   const { snapshot, id } = submit(reply);

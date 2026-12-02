@@ -274,18 +274,44 @@ describe("writing replies", () => {
     );
   }
 
-  const projectionFailures: readonly (readonly [string, OutputOptions])[] = [
-    ["missing text field", { text: "data.missing" }],
-    ["non-string text field", { text: "data" }],
-    ["non-base64 field", { decode: "data.markdown" }],
+  const projectionFailures: readonly (readonly [
+    string,
+    OutputOptions,
+    string,
+  ])[] = [
+    [
+      "missing text field",
+      { text: "data.missing" },
+      "The selected response field is missing: data.missing",
+    ],
+    [
+      "text path through a non-object",
+      { text: "data.markdown.length" },
+      "The selected response field is missing: data.markdown.length",
+    ],
+    [
+      "missing decode field",
+      { decode: "data.missing" },
+      "The selected response field is missing: data.missing",
+    ],
+    [
+      "non-string text field",
+      { text: "data" },
+      "The selected response field is not a string",
+    ],
+    [
+      "non-base64 field",
+      { decode: "data.markdown" },
+      "The selected response field is not base64 data",
+    ],
   ];
-  for (const [label, options] of projectionFailures) {
+  for (const [label, options, message] of projectionFailures) {
     it.effect(`never creates the artifact on a ${label}`, () =>
       withDir((dir) =>
         Effect.gen(function* () {
           const output = path.join(dir, "artifact");
           const exit = yield* write({ ...options, output });
-          expect(Exit.isFailure(exit)).toBeTruthy();
+          expect(failureMessage(exit)).toBe(message);
           expect(yield* exists(output)).toBeFalsy();
         })
       )

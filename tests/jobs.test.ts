@@ -11,6 +11,7 @@ import {
   jobDetails,
   jobOutput,
   readSubmission,
+  rejectedUrls,
   runningJobStatuses,
   startJob,
   waitForJob,
@@ -329,6 +330,20 @@ describe("reading a submission", () => {
       reply: accepted,
       outcome,
     });
+  });
+});
+
+describe("reading rejected submission URLs", () => {
+  it.each([
+    {
+      body: { id: jobId, invalidUrls: ["https://a.invalid"] },
+      urls: ["https://a.invalid"],
+    },
+    { body: { id: jobId, invalidUrls: [] }, urls: [] },
+    { body: { id: jobId }, urls: [] },
+    { body: { id: jobId, invalidUrls: "https://a.invalid" }, urls: [] },
+  ])("reads $urls from $body", ({ body, urls }) => {
+    expect(rejectedUrls(reply(body))).toStrictEqual(urls);
   });
 });
 

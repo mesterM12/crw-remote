@@ -180,7 +180,7 @@ export const validateOutput = Effect.fnUntraced(function* (
   }
 });
 
-const project = (value: unknown, path: string): unknown => {
+const project = (value: unknown, path: string): Option.Option<unknown> => {
   let selected = value;
   for (const field of path.split(".")) {
     if (
@@ -188,11 +188,11 @@ const project = (value: unknown, path: string): unknown => {
       !Predicate.isObject(selected) ||
       !Object.hasOwn(selected, field)
     ) {
-      return undefined;
+      return Option.none();
     }
     selected = Reflect.get(selected, field);
   }
-  return selected;
+  return Option.some(selected);
 };
 
 const base64Payload = (selected: string): string | undefined => {
@@ -213,7 +213,13 @@ const outputBytes = Effect.fnUntraced(function* (
   if (field === undefined) {
     return raw;
   }
-  const selected = project(value, field);
+  const projected = project(value, field);
+  if (Option.isNone(projected)) {
+    return yield* new IoError({
+      message: `The selected response field is missing: ${field}`,
+    });
+  }
+  const selected = projected.value;
   if (!Predicate.isString(selected)) {
     return yield* new IoError({
       message: "The selected response field is not a string",
