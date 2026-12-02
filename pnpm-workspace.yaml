@@ -1,0 +1,9 @@
+minimumReleaseAgeExclude:
+  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/vitest@4.2.0"
+  - effect@4.2.0
+permissions:
+  ultracite:
+    skills: true
+  varlock:
+    skills: true

@@ -1,0 +1,40 @@
+name: Checker parity
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - tsconfig.json
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VARLOCK_TELEMETRY_DISABLED: "true"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24.15.0"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - name: Confirm TypeScript is Effect-patched
+        run: pnpm exec tsc --version | grep -F effect-tsgo
+      - run: pnpm typecheck
+      - run: pnpm typecheck:fast
+      - run: pnpm typecheck:tsc

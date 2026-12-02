@@ -1,0 +1,50 @@
+{
+  "name": "crw-remote",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Remote-only CLI for the self-hosted fastCRW REST API",
+  "license": "MIT",
+  "bin": {
+    "crw-remote": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills/crw-remote"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "check": "pnpm run env:check && ultracite check && pnpm run typecheck",
+    "clean": "node -e \"process.getBuiltinModule('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "env:check": "VARLOCK_TELEMETRY_DISABLED=true varlock load > /dev/null",
+    "fix": "ultracite fix",
+    "prepack": "pnpm build",
+    "prepare": "effect-tsgo patch --typescript",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json",
+    "typecheck:fast": "tsrs --noEmit --fast -p tsconfig.json",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@effect/platform-node-shared": "4.2.0",
+    "effect": "4.2.0",
+    "smol-toml": "1.9.1",
+    "xstate": "6.0.0-beta.7"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.2.0",
+    "@types/node": "26.6.11",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "7.0.2",
+    "ultracite": "8.3.2",
+    "varlock": "1.25.0",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "packageManager": "pnpm@12.25.1"
+}

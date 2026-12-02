@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.22.2", "24.15.0", "26.14.0"]
+    env:
+      VARLOCK_TELEMETRY_DISABLED: "true"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Smoke-test installed release tarball
+        run: |
+          set -euo pipefail
+          smoke_dir=$(mktemp -d)
+          trap 'rm -rf "$smoke_dir"' EXIT
+          mkdir -p dist
+          touch dist/stale.js dist/stale.js.map
+          pnpm pack --out "$smoke_dir/crw-remote.tgz"
+          tar -tzf "$smoke_dir/crw-remote.tgz" | sort > "$smoke_dir/contents"
+          cat "$smoke_dir/contents"
+          for required in package/LICENSE package/README.md package/package.json package/dist/cli.js package/skills/crw-remote/SKILL.md; do
+            grep -Fxq "$required" "$smoke_dir/contents"
+          done
+          if grep -Ev '^package/(LICENSE|README\.md|package\.json|dist/[a-z]+\.js|skills/crw-remote/SKILL\.md)$' "$smoke_dir/contents"; then
+            echo "Unexpected files in the release tarball" >&2
+            exit 1
+          fi
+          if grep -Fq 'stale' "$smoke_dir/contents"; then
+            echo "Stale build output in the release tarball" >&2
+            exit 1
+          fi
+          mkdir "$smoke_dir/unpacked"
+          tar -xzf "$smoke_dir/crw-remote.tgz" -C "$smoke_dir/unpacked"
+          test -x "$smoke_dir/unpacked/package/dist/cli.js"
+
+          cd "$smoke_dir"
+          printf '%s\n' '{"private":true}' > package.json
+          pnpm add --ignore-scripts --prefer-offline ./crw-remote.tgz
+          test -x ./node_modules/crw-remote/dist/cli.js
+          ./node_modules/.bin/crw-remote --help > help.txt
+          grep -Fq 'crw-remote' help.txt
