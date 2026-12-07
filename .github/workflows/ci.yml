@@ -48,10 +48,12 @@ jobs:
           pnpm pack --out "$smoke_dir/crw-remote.tgz"
           tar -tzf "$smoke_dir/crw-remote.tgz" | sort > "$smoke_dir/contents"
           cat "$smoke_dir/contents"
-          for required in package/LICENSE package/README.md package/package.json package/dist/cli.js package/skills/crw-remote/SKILL.md; do
+          for required in \
+            package/LICENSE package/README.md package/package.json package/dist/cli.js \
+            package/skills/crw-remote/SKILL.md package/skills/crw-remote/references/jobs.md; do
             grep -Fxq "$required" "$smoke_dir/contents"
           done
-          if grep -Ev '^package/(LICENSE|README\.md|package\.json|dist/[a-z]+\.js|skills/crw-remote/SKILL\.md)$' "$smoke_dir/contents"; then
+          if grep -Ev '^package/(LICENSE|README\.md|package\.json|dist/[a-z]+\.js|skills/crw-remote/(SKILL\.md|references/jobs\.md))$' "$smoke_dir/contents"; then
             echo "Unexpected files in the release tarball" >&2
             exit 1
           fi
